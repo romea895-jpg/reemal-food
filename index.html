@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Food Recognizer - التعرف على الطعام</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.container {
+  background: white;
+  padding: 40px;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  max-width: 600px;
+  width: 100%;
+  text-align: center;
+}
+
+h1 {
+  color: #333;
+  margin-bottom: 10px;
+  font-size: 2em;
+}
+
+.subtitle {
+  color: #666;
+  margin-bottom: 30px;
+  font-size: 0.9em;
+}
+
+.mode-buttons {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  justify-content: center;
+}
+
+.mode-btn {
+  padding: 12px 25px;
+  border: none;
+  border-radius: 10px;
+  font-size: 1em;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: #e0e0e0;
+  color: #333;
+}
+
+.mode-btn.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  transform: scale(1.05);
+}
+
+.mode-btn:hover {
+  transform: translateY(-2px);
+}
+
+#webcam-container {
+  width: 100%;
+  max-width: 400px;
+  height: 300px;
+  margin: 0 auto 20px;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+  border: 3px solid #667eea;
+  background: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#webcam-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.upload-area {
+  display: none;
+  padding: 40px;
+  border: 3px dashed #667eea;
+  border-radius: 15px;
+  background: #f9f9f9;
+  cursor: pointer;
+  transition: all 0.3s;
+  margin-bottom: 20px;
+}
+
+.upload-area:hover {
+  background: #f0f0f0;
+  border-color: #764ba2;
+}
+
+.upload-area.active {
+  display: block;
+}
+
+.upload-icon {
+  font-size: 3em;
+  margin-bottom: 10px;
+}
+
+#fileInput {
+  display: none;
+}
+
+.result-box {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  padding: 25px;
+  border-radius: 15px;
+  margin: 20px 0;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+
+.food-name {
+  font-size: 2em;
+  font-weight: bold;
+  color: white;
+  margin-bottom: 10px;
+}
+
+.calories {
+  font-size: 1.5em;
+  color: white;
+  background: rgba(0,0,0,0.2);
+  padding: 10px 20px;
+  border-radius: 10px;
+  display: inline-block;
+}
+
+.confidence {
+  margin-top: 10px;
+  font-size: 0.9em;
+  color: rgba(255,255,255,0.9);
+}
+
+.status {
+  color: #666;
+  font-size: 0.9em;
+  margin-top: 15px;
+}
+
+.loading {
+  color: #667eea;
+  font-weight: bold;
+}
+
+.error {
+  background: #ff6b6b;
+  color: white;
+  padding: 15px;
+  border-radius: 10px;
+  margin-top: 20px;
+}
+
+.food-emoji {
+  font-size: 3em;
+  margin-bottom: 10px;
+}
+
+.instructions {
+  background: #fff3cd;
+  border: 2px solid #ffc107;
+  padding: 15px;
+  border-radius: 10px;
+  margin-top: 20px;
+  text-align: right;
+  font-size: 0.9em;
+}
+
+.instructions strong {
+  color: #d63031;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🍽️ Food Recognizer</h1>
+  <p class="subtitle">الذكاء الصناعي للتعرف على الطعام</p>
+  
+  <!-- أزرار اختيار الوضع -->
+  <div class="mode-buttons">
+    <button class="mode-btn" onclick="switchMode('upload')" id="uploadBtn">📤 رفع صورة</button>
+    <button class="mode-btn active" onclick="switchMode('camera')" id="cameraBtn">📷 كاميرا مباشرة</button>
+  </div>
+  
+  <!-- منطقة رفع الصورة -->
+  <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+    <div class="upload-icon">📸</div>
+    <p>اضغط لرفع صورة الطعام</p>
+    <input type="file" id="fileInput" accept="image/*" onchange="handleImageUpload(event)">
+  </div>
+  
+  <!-- منطقة الكاميرا/الصورة -->
+  <div id="webcam-container">
+    <p style="color: #999;">جاري التحميل...</p>
+  </div>
+  
+  <!-- نتيجة التعرف -->
+  <div class="result-box">
+    <div class="food-emoji" id="emoji">🔍</div>
+    <div class="food-name" id="food-name">انتظر التحميل...</div>
+    <div class="calories" id="calories">-- سعرة حرارية</div>
+    <div class="confidence" id="confidence"></div>
+  </div>
+  
+  <div class="status" id="status">جاري التحضير...</div>
+  
+  <!-- تعليمات -->
+  <div class="instructions">
+    <strong>⚠️ تعليمات مهمة:</strong><br>
+    1️⃣ ضع رابط نموذجك في السطر 239<br>
+    2️⃣ تأكد أن الرابط ينتهي بـ <strong>/</strong><br>
+    3️⃣ استخدم <strong>رفع صورة</strong> إذا لم تعمل الكاميرا
+  </div>
+</div>
+
+<!-- Teachable Machine Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<script>
+// ========== ⚠️ ضع رابط نموذجك هنا (يجب أن ينتهي بـ /) ==========
+const MODEL_URL = "https://teachablemachine.withgoogle.com/models/Wb-6u-tqt/";
+
+// ========== السعرات الحرارية لكل نوع طعام ==========
+const FOOD_DATA = {
+  "Apple": { calories: 52, emoji: "🍎", nameAr: "تفاحة" },
+  "Banana": { calories: 89, emoji: "🍌", nameAr: "موزة" },
+  "Pizza": { calories: 266, emoji: "🍕", nameAr: "بيتزا" },
+  "Chocolate": { calories: 546, emoji: "🍫", nameAr: "شوكولاتة" }
+};
+
+let model, webcam;
+let currentMode = "camera"; // camera أو upload
+let isModelLoaded = false;
+
+async function init() {
+  const statusDiv = document.getElementById("status");
+  const foodName = document.getElementById("food-name");
+  
+  try {
+    // تحميل النموذج
+    statusDiv.innerHTML = '<span class="loading">⏳ جاري تحميل الذكاء الصناعي...</span>';
+    
+    // التحقق من الرابط
+    if (MODEL_URL.includes("YOUR_MODEL_ID")) {
+      throw new Error("يجب تغيير رابط النموذج أولاً!");
+    }
+    
+    model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+    isModelLoaded = true;
+    statusDiv.innerHTML = '<span style="color: green;">✅ تم تحميل النموذج بنجاح!</span>';
+    foodName.textContent = "اختر وضع الكاميرا أو رفع صورة";
+    
+    // محاولة تشغيل الكاميرا
+    if (currentMode === "camera") {
+      await startCamera();
+    }
+    
+  } catch (error) {
+    console.error("خطأ:", error);
+    isModelLoaded = false;
+    
+    let errorMsg = "❌ خطأ: ";
+    if (error.message.includes("YOUR_MODEL_ID")) {
+      errorMsg += "يجب تغيير رابط النموذج في الكود (السطر 239)";
+    } else if (error.message.includes("Failed to fetch")) {
+      errorMsg += "الرابط غير صحيح أو النموذج غير منشور";
+    } else {
+      errorMsg += error.message;
+    }
+    
+    statusDiv.innerHTML = `<div class="error">${errorMsg}<br><br>💡 جرّب وضع <strong>رفع صورة</strong> بدلاً من الكاميرا</div>`;
+    foodName.textContent = "حدث خطأ";
+  }
+}
+
+async function startCamera() {
+  const statusDiv = document.getElementById("status");
+  
+  try {
+    statusDiv.innerHTML = '<span class="loading">📷 جاري تشغيل الكاميرا...</span>';
+    
+    webcam = new tmImage.Webcam(400, 300, true);
+    await webcam.setup();
+    await webcam.play();
+    
+    const container = document.getElementById("webcam-container");
+    container.innerHTML = "";
+    container.appendChild(webcam.canvas);
+    
+    statusDiv.textContent = "🎯 جاهز! قرّب الطعام من الكاميرا";
+    
+    // بدء التعرف المباشر
+    window.requestAnimationFrame(loop);
+    
+  } catch (error) {
+    console.error("خطأ الكاميرا:", error);
+    statusDiv.innerHTML = '<div class="error">❌ لم نتمكن من تشغيل الكاميرا<br>استخدم وضع <strong>رفع صورة</strong></div>';
+  }
+}
+
+function switchMode(mode) {
+  currentMode = mode;
+  
+  const uploadBtn = document.getElementById("uploadBtn");
+  const cameraBtn = document.getElementById("cameraBtn");
+  const uploadArea = document.getElementById("uploadArea");
+  const webcamContainer = document.getElementById("webcam-container");
+  
+  if (mode === "upload") {
+    uploadBtn.classList.add("active");
+    cameraBtn.classList.remove("active");
+    uploadArea.classList.add("active");
+    webcamContainer.style.display = "none";
+    
+    // إيقاف الكاميرا
+    if (webcam) {
+      webcam.stop();
+    }
+    
+    document.getElementById("status").textContent = "📤 ارفع صورة طعام للتعرف عليها";
+    
+  } else {
+    cameraBtn.classList.add("active");
+    uploadBtn.classList.remove("active");
+    uploadArea.classList.remove("active");
+    webcamContainer.style.display = "flex";
+    
+    if (isModelLoaded) {
+      startCamera();
+    }
+  }
+}
+
+async function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  if (!isModelLoaded) {
+    alert("⚠️ النموذج لم يُحمّل بعد! تحقق من الرابط.");
+    return;
+  }
+  
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const img = new Image();
+    img.onload = async function() {
+      const container = document.getElementById("webcam-container");
+      container.innerHTML = "";
+      container.appendChild(img);
+      container.style.display = "block";
+      
+      // التعرف على الصورة
+      await predictImage(img);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function predictImage(img) {
+  const prediction = await model.predict(img);
+  displayResult(prediction);
+}
+
+async function loop() {
+  if (currentMode !== "camera" || !webcam) return;
+  
+  webcam.update();
+  const prediction = await model.predict(webcam.canvas);
+  displayResult(prediction);
+  
+  window.requestAnimationFrame(loop);
+}
+
+function displayResult(prediction) {
+  // اختيار أعلى نتيجة
+  let best = prediction[0];
+  for (let p of prediction) {
+    if (p.probability > best.probability) {
+      best = p;
+    }
+  }
+  
+  const foodType = best.className;
+  const confidence = (best.probability * 100).toFixed(1);
+  
+  const emojiDiv = document.getElementById("emoji");
+  const foodNameDiv = document.getElementById("food-name");
+  const caloriesDiv = document.getElementById("calories");
+  const confidenceDiv = document.getElementById("confidence");
+  
+  if (FOOD_DATA[foodType] && best.probability > 0.6) {
+    const food = FOOD_DATA[foodType];
+    emojiDiv.textContent = food.emoji;
+    foodNameDiv.textContent = food.nameAr + " (" + foodType + ")";
+    caloriesDiv.textContent = food.calories + " سعرة حرارية";
+    confidenceDiv.textContent = `نسبة التأكد: ${confidence}%`;
+  } else {
+    emojiDiv.textContent = "🤔";
+    foodNameDiv.textContent = "لم أتعرف بوضوح...";
+    caloriesDiv.textContent = "-- سعرة حرارية";
+    confidenceDiv.textContent = `حاول مرة أخرى (${confidence}%)`;
+  }
+}
+
+// بدء التطبيق
+init();
+</script>
+
+</body>
+</html>
